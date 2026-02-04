@@ -1,0 +1,7 @@
+{
+  "name": "FORGEAI - Career Execution Engine",
+  "description": "An autonomous AI mentor designed to help young people make realistic career decisions and execute them step-by-step with structured 30/90/180-day roadmaps.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
