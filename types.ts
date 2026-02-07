@@ -164,12 +164,107 @@ export interface CVAnalysis {
   proofOfWorkSuggestions: string[]; // Module F: Concrete improvements to add
 }
 
+// System Calibration Feedback
 export interface UserFeedback {
   helpful: string;
   confusing: string;
   confidence: string;
   pace: string;
   timestamp: number;
+}
+
+// App Rating & Review
+export interface AppRating {
+  id: string;
+  username: string; // 'Anonymous' or username
+  rating: number; // 1-5
+  comment: string;
+  category: 'General' | 'Career Plan' | 'CV Forge' | 'Opportunity Analyzer' | 'Mentorship';
+  timestamp: number;
+}
+
+// PERSISTENCE & TRACKING
+export interface SavedRoadmap {
+  id: string;
+  title: string;
+  createdAt: number;
+  plan: CareerPlan;
+  context: UserContext; // Store context so we can reload the "state" of the user when this plan was made
+  isSelected: boolean;
+}
+
+export interface ActivityLog {
+  id: string;
+  username: string;
+  action: 'REGISTER' | 'LOGIN' | 'FORGE_PLAN' | 'VIEW_DASHBOARD' | 'MENTOR_APP' | 'ADMIN_ACTION' | 'EARN_XP';
+  timestamp: number;
+  details?: string;
+}
+
+// MENTORSHIP
+export type MentorStatus = 'Not Submitted' | 'Pending' | 'Approved' | 'Rejected';
+
+export interface Mentor {
+  id: string;
+  ownerUsername?: string; // Links to the registered user account
+  name: string;
+  role: string;
+  company: string;
+  experienceYears: number;
+  bio: string;
+  tags: string[]; // e.g. "Software", "Finance", "Leadership"
+  focusAreas: string[]; // "CV Review", "Career Strategy"
+  imageUrl?: string;
+  isVisible: boolean;
+  status: MentorStatus;
+  
+  // Screening Data
+  email?: string;
+  linkedin?: string;
+  portfolio?: string; // New: Portfolio URL
+  motivation?: string;
+  
+  // Governance
+  adminNotes?: string; // New: Internal notes for admin
+
+  // Future Features (Placeholders)
+  hourlyRate?: string; // e.g. "$50/hr"
+  availability?: string; // e.g. "Weekends"
+}
+
+// GAMIFICATION
+export interface Badge {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  unlockedAt?: number;
+}
+
+export interface Challenge {
+  id: string;
+  title: string;
+  description: string;
+  xpReward: number;
+  isCompleted: boolean;
+  type: 'quiz' | 'action';
+  correctAnswer?: string; // for quizzes
+  options?: string[]; // for quizzes
+}
+
+export interface GamificationProfile {
+  xp: number;
+  level: number;
+  badges: Badge[];
+  completedChallenges: string[]; // IDs
+}
+
+export interface LeaderboardEntry {
+  username: string;
+  xp: number;
+  level: number;
+  badgesCount: number;
+  rank: number;
 }
 
 export enum AppState {
@@ -179,5 +274,9 @@ export enum AppState {
   FORGING = 'FORGING',
   DASHBOARD = 'DASHBOARD',
   ADMIN = 'ADMIN',
-  ABOUT = 'ABOUT'
+  ABOUT = 'ABOUT',
+  MENTORS = 'MENTORS',
+  MENTOR_ONBOARDING = 'MENTOR_ONBOARDING',
+  MENTOR_DASHBOARD = 'MENTOR_DASHBOARD',
+  LEADERBOARD = 'LEADERBOARD' // New
 }

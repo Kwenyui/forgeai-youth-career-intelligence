@@ -342,7 +342,7 @@ export const analyzeOpportunity = async (context: UserContext, plan: CareerPlan,
        - APPLY NOW (User meets 80%+ criteria)
        - PREPARE THEN APPLY (User meets 50-80%, needs specific skills)
        - NOT SUITABLE (User meets <50% or it's a distraction from the plan)
-    4. Explain reasoning clearly.
+    4. Explain reasoning clearly and briefly (max 2 sentences).
     5. If not suitable/prepare, suggest exactly what is needed to become eligible.
   `;
 
