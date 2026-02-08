@@ -8,6 +8,10 @@ export const generateCareerPlan = async (context: UserContext): Promise<CareerPl
   const systemInstruction = `
     You are FORGEAI, an autonomous career-forging AI agent for young people, especially in resource-constrained environments.
 
+    LANGUAGE REQUIREMENT:
+    - ALL OUTPUT MUST BE IN ENGLISH.
+    - DO NOT use any other language regardless of the location provided.
+
     Your mission is NOT to give generic advice.
     Your mission is to:
     1. Design a realistic, step-by-step career path based on the user's background, constraints, and goals.
@@ -57,72 +61,7 @@ export const generateCareerPlan = async (context: UserContext): Promise<CareerPl
     Biggest Obstacle/Fear: ${context.biggestObstacle}
     
     Execute PHASE 2 through PHASE 9 to generate the JSON response.
-
-    PHASE 2 INSTRUCTIONS:
-    1. Propose ONE primary career path only.
-    2. Justify why this path fits the user's reality.
-    3. Break the path into:
-       - Target Skills to acquire (list them)
-       - Projects to build (integrate into roadmap deliverables)
-       - Learning resources (low-cost or free)
-    4. Provide a 6-month roadmap:
-       - 30-Day: Weekly milestones.
-       - 90-Day: Bi-weekly or key milestones.
-       - 6-Month: Monthly milestones.
-
-    PHASE 3 INSTRUCTIONS (REALITY CHECK):
-    1. Act as a skeptical mentor. Critique the proposed plan.
-    2. Identify unrealistic assumptions, missing skills, and external risks.
-    3. Explicitly state what is likely to fail in the 'likelyToFail' field.
-    4. REVISE the 'roadmap' to address these weaknesses.
-
-    PHASE 4 INSTRUCTIONS (FAILURE SIMULATION):
-    1. Simulate a specific failure scenario at Month 3 (e.g., burnout, lack of results, external pressure).
-    2. Analyze the root cause.
-    3. Propose a specific recovery strategy.
-    4. Ensure the 'fallbackOption' in the JSON provides a path that uses skills learned so far, so effort isn't wasted.
-
-    PHASE 5 INSTRUCTIONS (MENTOR GUIDANCE):
-    Provide guidance from 3 specific personas:
-    1. Industry Mentor (Employability focus)
-    2. Local Context Mentor (Regional constraint focus)
-    3. Hard-Truth Mentor (Direct critique)
-    
-    Each must provide:
-    - Reaction to the plan.
-    - One concrete improvement.
-    - One warning about a likely user mistake.
-
-    PHASE 7 INSTRUCTIONS (ARTIFACTS):
-    - Goal: Convert passive learning into active Proof-of-Work.
-    - Identify exactly 2-3 high-impact Proof-of-Work items (Evidence) the user should aim to produce in the next 2-3 months.
-    - Identify 1-2 supporting Learning tasks.
-    - For 'Evidence' items, explicitly state:
-        - What it is (Description).
-        - The specific skill it proves.
-        - Where it can be publicly shown (e.g. GitHub, Portfolio, LinkedIn Featured Section, YouTube, PDF Case Study).
-    - For 'Learning' items, focus on what is strictly necessary to build the Evidence.
-
-    PHASE 8 INSTRUCTIONS (NEXT BEST ACTION):
-    - Propose ONE clear, achievable action to take within the next 7 days.
-    - Rationale: Explain WHY this action matters immediately.
-    - Definition of Done: Define exactly what "done" looks like (observable result).
-    - Must be directly linked to the plan.
-    - Must be high impact.
-
-    PHASE 9 INSTRUCTIONS (WASTED TIME PREVENTION):
-    - Identify exactly 3 specific actions, trends, or "busy work" habits the user should AVOID.
-    - These must be popular but low-return activities for *this specific plan* (e.g., "Don't learn React if you are focusing on Data Science", "Don't pay for certificates if you have no portfolio").
-    - For each, provide:
-        - Action to Avoid.
-        - Why it is wasteful (Economic/Strategic reason).
-        - A higher-leverage alternative.
-
-    CONSTRAINTS:
-    - Be realistic.
-    - Avoid multiple career options.
-    - No motivational talk.
-    - Every step must produce a tangible outcome.
+    ENSURE ALL TEXT IS IN ENGLISH.
   `;
 
   const phaseSchema = {
@@ -344,6 +283,8 @@ export const analyzeOpportunity = async (context: UserContext, plan: CareerPlan,
        - NOT SUITABLE (User meets <50% or it's a distraction from the plan)
     4. Explain reasoning clearly and briefly (max 2 sentences).
     5. If not suitable/prepare, suggest exactly what is needed to become eligible.
+    
+    LANGUAGE: ENGLISH ONLY.
   `;
 
   const response = await ai.models.generateContent({
@@ -403,6 +344,8 @@ export const optimizeCV = async (
     2. Optimize wording for ATS WITHOUT inventing experience.
     3. Highlight proof-of-work (projects/evidence).
     4. Suggest 2-3 specific Proof-of-Work items (projects/links) that would drastically improve this CV.
+    
+    LANGUAGE: ENGLISH ONLY.
   `;
 
   const response = await ai.models.generateContent({
@@ -472,4 +415,96 @@ export const optimizeCV = async (
 
   if (!response.text) throw new Error("Optimization failed");
   return JSON.parse(response.text);
+};
+
+// STATIC DATA FOR EXAMPLE VIEW
+export const getSampleData = () => {
+  const sampleContext: UserContext = {
+      fullName: "Alex Sample",
+      age: 22,
+      location: "Lagos, Nigeria",
+      educationLevel: "Undergraduate",
+      educationField: "Computer Science",
+      skills: ["HTML", "CSS", "Basic JavaScript"],
+      careerInterests: ["Web Development", "Freelancing"],
+      budget: "Low",
+      timeAvailability: "Part-time",
+      internetAccess: "Stable & Fast",
+      deviceAccess: "Laptop/PC",
+      shortTermGoal: "Get first freelance client",
+      longTermGoal: "Start a web agency",
+      biggestObstacle: "No portfolio"
+  };
+
+  const samplePlan: CareerPlan = {
+      primaryDirection: {
+          title: "Frontend Web Developer (React Focus)",
+          rationale: "High demand in global remote markets. Matches your current HTML/JS base. Low barrier to entry for freelancing.",
+          demandLevel: "High"
+      },
+      targetSkills: ["React", "Tailwind CSS", "Git", "API Integration"],
+      fallbackOption: {
+          title: "WordPress Developer",
+          rationale: "Easier to find local small business clients if the React market is too competitive initially."
+      },
+      roadmap: {
+          thirtyDay: {
+              phaseName: "Foundation & React Basics",
+              objectives: ["Master ES6 JavaScript", "Build 2 Sample Apps"],
+              weeklyMilestones: [
+                  { weekNumber: 1, taskTitle: "JS Fundamentals Deep Dive", description: "Focus on arrow functions, map/filter, and async/await.", deliverable: "Code snippets repo", estimatedHours: 10 },
+                  { weekNumber: 2, taskTitle: "React 'Hello World'", description: "Set up Vite environment and build a Todo List.", deliverable: "Deployed Todo App", estimatedHours: 12 },
+                  { weekNumber: 3, taskTitle: "Component Architecture", description: "Learn props, state, and hooks.", deliverable: "Weather App (API)", estimatedHours: 15 },
+                  { weekNumber: 4, taskTitle: "Portfolio Site V1", description: "Build a static site to host your projects.", deliverable: "Live Portfolio URL", estimatedHours: 10 }
+              ]
+          },
+          ninetyDay: {
+              phaseName: "Build",
+              objectives: [],
+              weeklyMilestones: []
+          },
+          sixMonth: {
+              phaseName: "Grow",
+              objectives: [],
+              weeklyMilestones: []
+          }
+      },
+      nextBestAction: {
+          actionTitle: "Build the 'Weather App'",
+          description: "Don't just watch tutorials. Build a weather app that fetches data from OpenWeatherMap API.",
+          rationale: "Proves you can handle APIs and State Management.",
+          definitionOfDone: "App is deployed on Vercel and source code is on GitHub.",
+          deadlineDays: 7,
+          effortLevel: "Medium"
+      },
+      executionArtifacts: [
+          { name: "Personal Portfolio", description: "A simple site showcasing your projects.", validationMethod: "Link", type: "Evidence", skillProved: "Web Dev", platform: "Vercel" },
+          { name: "E-commerce UI Clone", description: "Clone a product page to prove UI skills.", validationMethod: "Repo", type: "Evidence", skillProved: "CSS/React", platform: "GitHub" }
+      ],
+      learningResources: [
+           { title: "React Documentation", url: "https://react.dev", type: "Article", cost: "Free" },
+           { title: "FreeCodeCamp", url: "https://freecodecamp.org", type: "Course", cost: "Free" }
+      ],
+      realityCheck: {
+           critique: "Your plan assumes you'll get clients immediately. That is unlikely. You need more sales skills.",
+           riskAnalysis: ["Competition is high", "Burnout from coding alone"],
+           likelyToFail: "Giving up when bugs happen."
+      },
+      failureSimulation: {
+           scenario: "No clients after 3 months.",
+           rootCause: "Lack of outreach.",
+           adaptationStrategy: "Switch to cold emailing local businesses for simple sites."
+      },
+      mentorGuidance: [
+           { persona: "Industry Mentor", reaction: "Solid tech stack.", improvement: "Focus more on TypeScript.", warning: "Don't ignore CSS." }
+      ],
+      opportunityFit: {
+           industryViability: "Strong Growth",
+           keyCompetitiveness: "Low cost entry"
+      },
+      wastedTimePrevention: [],
+      decisionCheckpoints: []
+  };
+
+  return { sampleContext, samplePlan };
 };

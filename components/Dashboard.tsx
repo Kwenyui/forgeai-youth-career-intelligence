@@ -252,16 +252,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           />
       )}
 
-      {/* ROADMAP DRAWER TOGGLE */}
-      <button 
-        onClick={() => setIsRoadmapListOpen(!isRoadmapListOpen)}
-        className="fixed left-0 md:left-72 top-24 z-30 bg-slate-900 border-y border-r border-slate-700 text-slate-300 p-2 rounded-r-lg shadow-xl hover:bg-slate-800 transition-all"
-        title="My Roadmaps"
-      >
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-      </button>
-
-      {/* ROADMAP DRAWER */}
+      {/* ROADMAP DRAWER (Managed) */}
       <div className={`fixed inset-y-0 left-0 md:left-72 w-80 bg-slate-950 border-r border-slate-800 z-50 transform transition-transform duration-300 ease-in-out shadow-2xl overflow-y-auto ${isRoadmapListOpen ? 'translate-x-0' : '-translate-x-full'}`}>
          <div className="p-6">
             <div className="flex justify-between items-center mb-6">
@@ -271,23 +262,41 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </button>
             </div>
             
+            {/* CREATE NEW OPTION */}
+            <button 
+                onClick={() => {
+                    setIsRoadmapListOpen(false);
+                    onReset();
+                }}
+                className="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all mb-6 shadow-lg shadow-orange-900/20 group"
+            >
+                <div className="bg-white/20 rounded-full p-1 group-hover:scale-110 transition-transform">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
+                </div>
+                CREATE NEW ROADMAP
+            </button>
+
             <div className="space-y-3">
+               <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">History ({savedRoadmaps.length})</h4>
                {savedRoadmaps.map((map) => (
                    <div 
                       key={map.id} 
-                      onClick={() => onSwitchPlan(map.id)}
-                      className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                      onClick={() => {
+                          onSwitchPlan(map.id);
+                          setIsRoadmapListOpen(false);
+                      }}
+                      className={`p-4 rounded-xl border cursor-pointer transition-all group ${
                           map.isSelected 
-                          ? 'bg-orange-900/20 border-orange-500/50' 
-                          : 'bg-slate-900 border-slate-800 hover:border-slate-600'
+                          ? 'bg-slate-900 border-orange-500 shadow-md shadow-orange-900/10' 
+                          : 'bg-slate-900/50 border-slate-800 hover:border-slate-600 hover:bg-slate-900'
                       }`}
                    >
                        <div className="flex justify-between items-start mb-2">
-                           <span className="text-xs text-slate-500 font-mono">{new Date(map.createdAt).toLocaleDateString()}</span>
-                           {map.isSelected && <span className="text-[10px] bg-orange-600 text-white px-2 py-0.5 rounded font-bold uppercase">Active</span>}
+                           <span className="text-[10px] text-slate-500 font-mono">{new Date(map.createdAt).toLocaleDateString()}</span>
+                           {map.isSelected && <span className="text-[10px] bg-orange-500/20 text-orange-400 px-2 py-0.5 rounded font-bold uppercase border border-orange-500/20">Active</span>}
                        </div>
-                       <h4 className={`font-bold text-sm ${map.isSelected ? 'text-white' : 'text-slate-300'}`}>{map.title}</h4>
-                       <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">{map.context.shortTermGoal}</p>
+                       <h4 className={`font-bold text-sm mb-1 ${map.isSelected ? 'text-white' : 'text-slate-300 group-hover:text-white'}`}>{map.title}</h4>
+                       <p className="text-[10px] text-slate-500 line-clamp-2">{map.context.shortTermGoal}</p>
                    </div>
                ))}
             </div>
@@ -299,11 +308,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* HEADER ACTIONS */}
       <div className="flex justify-between items-center mb-4">
           <button 
-              onClick={onReset}
-              className="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3 py-1.5 rounded border border-slate-700 transition-colors flex items-center gap-2"
+              onClick={() => setIsRoadmapListOpen(true)}
+              className="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-4 py-2 rounded-lg border border-slate-700 transition-colors flex items-center gap-2 shadow-lg hover:shadow-orange-900/10"
             >
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-              NEW PLAN
+              <svg className="w-4 h-4 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+              MY ROADMAPS
           </button>
           
           <button 
@@ -372,7 +381,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         onClick={() => {
                             authService.awardXP(currentUser, 20, 'Completed Next Best Action');
                         }}
-                        className="bg-white text-orange-900 font-bold text-sm px-6 py-2 rounded-full hover:bg-slate-200 transition-colors shadow-lg"
+                        className="bg-white text-orange-900 font-bold text-sm px-6 py-2 rounded-full hover:bg-slate-200 transition-colors shadow-lg cursor-pointer"
                     >
                     MARK COMPLETE
                     </button>
@@ -733,7 +742,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                         <span className="mt-0.5">?</span> {info}
                                      </li>
                                   ))}
-                               </ul>
+                                </ul>
                             </div>
                          )}
                       </div>

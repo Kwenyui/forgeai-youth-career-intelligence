@@ -25,6 +25,7 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
 
   const [currentTag, setCurrentTag] = useState('');
   const [currentFocus, setCurrentFocus] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const addItem = (item: string, list: string[], field: 'tags' | 'focusAreas') => {
     if (item.trim() && !list.includes(item.trim())) {
@@ -38,7 +39,23 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.role || !formData.experienceYears) return;
+    setError(null);
+
+    // Validation
+    if (!formData.name || !formData.role || !formData.experienceYears) {
+        setError("Please fill in all identity fields.");
+        return;
+    }
+    
+    if ((formData.bio?.length || 0) < 50) {
+        setError("Bio is too short. Please provide at least 50 characters describing your background.");
+        return;
+    }
+
+    if ((formData.motivation?.length || 0) < 50) {
+        setError("Motivation statement is too short. Please explain why you want to mentor in detail (>50 chars).");
+        return;
+    }
 
     // Submit Application
     authService.submitMentorApplication(username, {
@@ -66,6 +83,13 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
             <p className="text-slate-400">Join the ForgeAI network. Your expertise can build the next generation of executors.</p>
         </div>
 
+        {error && (
+            <div className="bg-red-900/20 border border-red-500/50 text-red-200 p-4 rounded-xl mb-6 flex items-start gap-3">
+                <svg className="w-5 h-5 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <span className="text-sm font-bold">{error}</span>
+            </div>
+        )}
+
         <form onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 p-8 rounded-2xl space-y-8 shadow-xl">
             
             {/* 1. Identity */}
@@ -76,19 +100,19 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Full Name</label>
+                        <label className="block text-xs font-bold text-slate-500 mb-1">Full Name <span className="text-red-500">*</span></label>
                         <input className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white focus:border-orange-500 outline-none transition-colors" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required placeholder="Dr. Jane Doe" />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Current Role</label>
+                        <label className="block text-xs font-bold text-slate-500 mb-1">Current Role <span className="text-red-500">*</span></label>
                         <input className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white focus:border-orange-500 outline-none transition-colors" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})} required placeholder="Senior Engineer" />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Company / Organization</label>
+                        <label className="block text-xs font-bold text-slate-500 mb-1">Company / Organization <span className="text-red-500">*</span></label>
                         <input className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white focus:border-orange-500 outline-none transition-colors" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} required placeholder="Tech Corp" />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Experience (Years)</label>
+                        <label className="block text-xs font-bold text-slate-500 mb-1">Experience (Years) <span className="text-red-500">*</span></label>
                         <input type="number" className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white focus:border-orange-500 outline-none transition-colors" value={formData.experienceYears} onChange={e => setFormData({...formData, experienceYears: parseInt(e.target.value)})} required />
                     </div>
                 </div>
@@ -143,7 +167,7 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
                 </div>
 
                 <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">Bio / Introduction</label>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Bio / Introduction (Min 50 chars) <span className="text-red-500">*</span></label>
                     <textarea 
                         className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white h-24 focus:border-orange-500 outline-none transition-colors" 
                         value={formData.bio} 
@@ -151,6 +175,9 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
                         required 
                         placeholder="Tell mentees about your journey..."
                     />
+                    <div className="text-right text-[10px] text-slate-600 mt-1">
+                        {formData.bio?.length || 0} chars
+                    </div>
                 </div>
             </div>
 
@@ -158,11 +185,11 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
             <div className="space-y-4">
                 <h3 className="text-lg font-bold text-white border-b border-slate-800 pb-2 flex items-center gap-2">
                     <span className="bg-orange-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">3</span>
-                    Verification & Contact
+                    Verification & Screening
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-1">Email (Private)</label>
+                        <label className="block text-xs font-bold text-slate-500 mb-1">Email (Private) <span className="text-red-500">*</span></label>
                         <input type="email" className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white focus:border-orange-500 outline-none transition-colors" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} required />
                     </div>
                     <div>
@@ -175,7 +202,7 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
                      <input type="url" className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white focus:border-orange-500 outline-none transition-colors" value={formData.portfolio} onChange={e => setFormData({...formData, portfolio: e.target.value})} placeholder="https://..." />
                 </div>
                 <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">Motivation Statement</label>
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Motivation Statement (Min 50 chars) <span className="text-red-500">*</span></label>
                     <textarea 
                         className="w-full bg-slate-950 border border-slate-700 p-3 rounded text-white h-24 focus:border-orange-500 outline-none transition-colors" 
                         value={formData.motivation} 
@@ -183,6 +210,9 @@ const MentorOnboarding: React.FC<MentorOnboardingProps> = ({ username, onComplet
                         required 
                         placeholder="Why do you want to mentor on ForgeAI? This helps us vet for quality."
                     />
+                    <div className="text-right text-[10px] text-slate-600 mt-1">
+                        {formData.motivation?.length || 0} chars
+                    </div>
                 </div>
             </div>
 

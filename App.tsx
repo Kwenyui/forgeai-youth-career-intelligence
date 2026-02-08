@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AppState, UserContext, CareerPlan, CVAnalysis, OpportunityAnalysis, UserFeedback, SavedRoadmap, Mentor } from './types';
-import { generateCareerPlan } from './services/geminiService';
+import { generateCareerPlan, getSampleData } from './services/geminiService';
 import { authService, ADMIN_USER } from './services/authService';
 import Welcome from './components/Welcome';
 import Onboarding from './components/Onboarding';
@@ -21,7 +21,8 @@ import ToastContainer from './components/ToastContainer';
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<string | null>(null);
   const [currentMentorProfile, setCurrentMentorProfile] = useState<Mentor | undefined>(undefined);
-  const [state, setState] = useState<AppState>(AppState.AUTH);
+  const [state, setState] = useState<AppState>(AppState.WELCOME); // Default to Landing Page
+  const [isSessionLoading, setIsSessionLoading] = useState(true);
   
   // Persistent Data
   const [userContext, setUserContext] = useState<UserContext | null>(null);
@@ -42,10 +43,32 @@ const App: React.FC = () => {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [feedbackCategory, setFeedbackCategory] = useState('General');
 
+  // SESSION CHECK ON MOUNT
+  useEffect(() => {
+      const activeUser = authService.getCurrentSession();
+      if (activeUser) {
+          // Check if it's Admin or User and hydrate
+          handleLoginSuccess(activeUser);
+      } else {
+          // If no session, ensure we are on Welcome/Sample/Auth
+          if (state !== AppState.SAMPLE && state !== AppState.AUTH) {
+              setState(AppState.WELCOME);
+          }
+      }
+      // Small delay to ensure hydration before rendering content that might flicker
+      setTimeout(() => setIsSessionLoading(false), 100);
+  }, []);
+
   // Persistence Effect
   useEffect(() => {
-    // Only save USER data. Admin/Mentor data is saved directly in service calls.
-    if (currentUser && state !== AppState.AUTH && state !== AppState.FORGING && state !== AppState.ADMIN && state !== AppState.MENTOR_DASHBOARD && state !== AppState.MENTOR_ONBOARDING && state !== AppState.LEADERBOARD) {
+    // PREVENT SAVING EMPTY STATE DURING LOADING OR SAMPLE VIEW
+    if (isSessionLoading) return;
+    if (state === AppState.SAMPLE) return;
+    if (state === AppState.WELCOME) return; // Don't save Landing Page state for users
+
+    // Only save USER data if we have a user and valid context (or we are in a state that implies valid context)
+    // Admin/Mentor data is saved directly in service calls.
+    if (currentUser && currentUser !== ADMIN_USER && state !== AppState.AUTH && state !== AppState.FORGING && state !== AppState.ADMIN && state !== AppState.MENTOR_DASHBOARD && state !== AppState.MENTOR_ONBOARDING && state !== AppState.LEADERBOARD) {
       authService.saveUserData(currentUser, {
         state,
         context: userContext,
@@ -57,7 +80,7 @@ const App: React.FC = () => {
         feedback
       });
     }
-  }, [currentUser, state, userContext, plan, savedRoadmaps, cvAnalysis, oppAnalysis, completedArtifacts, feedback]);
+  }, [currentUser, state, userContext, plan, savedRoadmaps, cvAnalysis, oppAnalysis, completedArtifacts, feedback, isSessionLoading]);
 
   const handleLoginSuccess = (username: string) => {
     setCurrentUser(username);
@@ -71,7 +94,6 @@ const App: React.FC = () => {
     const userData = authService.loadUserData(username);
     
     // 2. Load User Session
-    // Even Mentors have a "user data" entry for session tracking, though minimal
     setUserContext(userData.context);
     setPlan(userData.plan);
     setSavedRoadmaps(userData.savedRoadmaps || []);
@@ -81,25 +103,25 @@ const App: React.FC = () => {
     setFeedback(userData.feedback || null);
 
     // 3. Routing based on loaded state or role detection
-    // Logic: If user is a mentor in our DB, route to Mentor Dashboard/Onboarding
     const mentorProfile = authService.getMentorProfile(username);
     
     if (mentorProfile) {
         setCurrentMentorProfile(mentorProfile);
-        
-        // Check screening status
         if (mentorProfile.status === 'Not Submitted') {
              setState(AppState.MENTOR_ONBOARDING);
         } else {
              setState(AppState.MENTOR_DASHBOARD);
         }
     } else if (userData.state === AppState.MENTOR_ONBOARDING) {
-        // Registered as mentor but no profile yet (should rarely happen with new authService logic)
         setState(AppState.MENTOR_ONBOARDING);
     } else {
         // Regular User Flow
         if (userData.state === AppState.FORGING) {
-           setState(AppState.ONBOARDING);
+           setState(AppState.ONBOARDING); // Reset if they got stuck forging
+        } else if (userData.state === AppState.WELCOME) {
+           // If saved state was Welcome, but they are logged in, move them forward
+           if (userData.plan) setState(AppState.DASHBOARD);
+           else setState(AppState.ONBOARDING);
         } else {
            setState(userData.state);
         }
@@ -117,22 +139,45 @@ const App: React.FC = () => {
       if (currentUser) {
          handleMentorUpdate();
          setState(AppState.MENTOR_DASHBOARD);
-         // Update basic user data state so next login remembers
          const data = authService.loadUserData(currentUser);
          authService.saveUserData(currentUser, { ...data, state: AppState.MENTOR_DASHBOARD });
       }
   };
 
   const handleLogout = () => {
+    authService.endSession();
     setCurrentUser(null);
     setCurrentMentorProfile(undefined);
     setUserContext(null);
     setPlan(null);
     setSavedRoadmaps([]);
-    setState(AppState.AUTH);
+    setState(AppState.WELCOME); // Go back to Landing Page
   };
 
   const startOnboarding = () => setState(AppState.ONBOARDING);
+
+  // New: Handle Sample View
+  const handleViewSample = () => {
+      const { samplePlan, sampleContext } = getSampleData();
+      setPlan(samplePlan);
+      setUserContext(sampleContext);
+      setSavedRoadmaps([{
+          id: 'sample',
+          title: samplePlan.primaryDirection.title,
+          createdAt: Date.now(),
+          plan: samplePlan,
+          context: sampleContext,
+          isSelected: true
+      }]);
+      setState(AppState.SAMPLE);
+  };
+
+  const exitSample = () => {
+      setPlan(null);
+      setUserContext(null);
+      setSavedRoadmaps([]);
+      setState(AppState.WELCOME);
+  };
 
   const handleOnboardingComplete = async (context: UserContext) => {
     setUserContext(context);
@@ -153,7 +198,6 @@ const App: React.FC = () => {
       // Trigger Success UI
       setIsForgeComplete(true);
       
-      // Wait for success animation/user to read before switching
       setTimeout(() => {
           setState(AppState.DASHBOARD);
           setIsForgeComplete(false); // Reset for next time
@@ -167,6 +211,7 @@ const App: React.FC = () => {
   };
   
   const handleSwitchPlan = (roadmapId: string) => {
+      if (state === AppState.SAMPLE) return;
       const target = savedRoadmaps.find(r => r.id === roadmapId);
       if (target) {
           setPlan(target.plan);
@@ -181,12 +226,10 @@ const App: React.FC = () => {
   const reset = () => {
     setUserContext(null);
     setPlan(null);
-    setState(AppState.WELCOME);
+    setState(AppState.ONBOARDING); // Go to new plan creation instead of welcome
   };
 
   const handleAboutBack = () => {
-      // Just a stub for the About page back button which might be used inside the component, 
-      // but Sidebar handles main navigation now.
       if (plan) setState(AppState.DASHBOARD);
       else setState(AppState.WELCOME);
   };
@@ -197,13 +240,20 @@ const App: React.FC = () => {
   };
 
   // RENDER HELPERS
-  const isSidebarVisible = state !== AppState.AUTH;
+  const isSidebarVisible = state !== AppState.AUTH && state !== AppState.WELCOME && state !== AppState.SAMPLE && !isSessionLoading;
   const isContentPadded = isSidebarVisible; 
+
+  if (isSessionLoading) {
+      return (
+          <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500"></div>
+          </div>
+      );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50 flex">
       
-      {/* Global Toast Notifications */}
       <ToastContainer />
 
       {isSidebarVisible && currentUser && (
@@ -215,10 +265,21 @@ const App: React.FC = () => {
           />
       )}
 
+      {state === AppState.SAMPLE && (
+          <div className="fixed top-0 left-0 right-0 z-[60] bg-orange-600 text-white p-2 text-center text-sm font-bold shadow-xl flex justify-between items-center px-6">
+              <span>PREVIEW MODE: Viewing Sample Journey</span>
+              <button 
+                onClick={exitSample}
+                className="bg-white text-orange-600 px-3 py-1 rounded hover:bg-slate-100 transition-colors uppercase text-xs"
+              >
+                 Exit Preview
+              </button>
+          </div>
+      )}
+
       <main className={`flex-1 transition-all duration-300 ${isContentPadded ? 'md:ml-72' : ''} relative`}>
         
-        {/* Global Feedback Trigger (Mobile/Floating) */}
-        {state !== AppState.AUTH && (
+        {state !== AppState.AUTH && state !== AppState.WELCOME && state !== AppState.SAMPLE && (
             <button 
                 onClick={() => openFeedback('General')}
                 className="fixed bottom-4 right-4 z-40 bg-slate-800 hover:bg-slate-700 text-white p-3 rounded-full shadow-lg border border-slate-700 md:hidden"
@@ -227,43 +288,43 @@ const App: React.FC = () => {
             </button>
         )}
 
-        {state === AppState.AUTH && <Auth onLoginSuccess={handleLoginSuccess} />}
+        {state === AppState.AUTH && <Auth onLoginSuccess={handleLoginSuccess} onBack={() => setState(AppState.WELCOME)} />}
         
-        {/* MENTEE FLOW */}
-        {state === AppState.WELCOME && <Welcome onStart={startOnboarding} />}
+        {state === AppState.WELCOME && <Welcome onStart={() => setState(AppState.AUTH)} onViewSample={handleViewSample} />}
         {state === AppState.ONBOARDING && <Onboarding onComplete={handleOnboardingComplete} error={error} />}
         {state === AppState.FORGING && <ForgeLoader isComplete={isForgeComplete} />}
         
-        {state === AppState.DASHBOARD && plan && userContext && currentUser && (
-          <Dashboard 
-            currentUser={currentUser} // Pass currentUser for Gamification calls
-            plan={plan} 
-            context={userContext}
-            savedRoadmaps={savedRoadmaps} 
-            onSwitchPlan={handleSwitchPlan}
-            cvAnalysis={cvAnalysis}
-            setCvAnalysis={setCvAnalysis}
-            oppAnalysis={oppAnalysis}
-            setOppAnalysis={setOppAnalysis}
-            completedArtifacts={completedArtifacts}
-            setCompletedArtifacts={setCompletedArtifacts}
-            feedback={feedback}
-            setFeedback={setFeedback}
-            triggerFeedback={openFeedback}
-            onOpenMentors={() => setState(AppState.MENTORS)}
-            onReset={reset}
-          />
+        {(state === AppState.DASHBOARD || state === AppState.SAMPLE) && plan && userContext && (
+          <div className={state === AppState.SAMPLE ? "pt-12" : ""}>
+             <Dashboard 
+                currentUser={currentUser || 'Guest'} 
+                plan={plan} 
+                context={userContext}
+                savedRoadmaps={savedRoadmaps} 
+                onSwitchPlan={handleSwitchPlan}
+                cvAnalysis={cvAnalysis}
+                setCvAnalysis={setCvAnalysis}
+                oppAnalysis={oppAnalysis}
+                setOppAnalysis={setOppAnalysis}
+                completedArtifacts={completedArtifacts}
+                setCompletedArtifacts={setCompletedArtifacts}
+                feedback={feedback}
+                setFeedback={setFeedback}
+                triggerFeedback={openFeedback}
+                onOpenMentors={() => setState(AppState.MENTORS)}
+                onReset={reset}
+              />
+          </div>
         )}
+
         {state === AppState.MENTORS && (
             <MentorsView onBack={() => setState(AppState.DASHBOARD)} userPlan={plan} />
         )}
 
-        {/* GAMIFICATION */}
         {state === AppState.LEADERBOARD && currentUser && (
             <GamificationHub currentUser={currentUser} />
         )}
 
-        {/* MENTOR FLOW */}
         {state === AppState.MENTOR_ONBOARDING && currentUser && (
             <MentorOnboarding username={currentUser} onComplete={handleMentorOnboardingComplete} />
         )}
@@ -271,10 +332,8 @@ const App: React.FC = () => {
             <MentorDashboard mentor={currentMentorProfile} onUpdate={handleMentorUpdate} />
         )}
 
-        {/* ADMIN FLOW */}
         {state === AppState.ADMIN && <AdminDashboard />}
         
-        {/* SHARED */}
         {state === AppState.ABOUT && <About onBack={handleAboutBack} currentUser={currentUser} />}
         
         <FeedbackModal 

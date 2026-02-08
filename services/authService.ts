@@ -1,7 +1,7 @@
 
 import { UserContext, CareerPlan, AppState, CVAnalysis, OpportunityAnalysis, UserFeedback, AppRating, SavedRoadmap, ActivityLog, Mentor, MentorStatus, GamificationProfile, Badge, Challenge, LeaderboardEntry } from "../types";
 
-// Keys for localStorage
+// Keys for localStorage - KEY CONSTANTS MUST REMAIN UNCHANGED TO PERSIST DATA
 const USERS_KEY = 'forgeai_users_db';
 const DATA_KEY_PREFIX = 'forgeai_data_';
 const GAME_KEY_PREFIX = 'forgeai_game_';
@@ -9,13 +9,14 @@ const AUTHOR_PHOTO_KEY = 'forgeai_author_photo';
 const RATINGS_KEY = 'forgeai_ratings_db';
 const ACTIVITY_KEY = 'forgeai_activity_log';
 const MENTORS_KEY = 'forgeai_mentors_db';
+const SESSION_KEY = 'forgeai_session_token'; // New: For session persistence
 
 export type UserRole = 'USER' | 'MENTOR' | 'ADMIN';
 
 interface UserCredentials {
   username: string;
   passwordHash: string;
-  role: UserRole; // Added Role
+  role: UserRole; 
   registeredAt: number;
   lastLogin: number;
   fullName?: string; 
@@ -43,7 +44,7 @@ const hashPassword = (password: string): string => {
 
 // HELPER: Log Activity
 const logActivity = (username: string, action: ActivityLog['action'], details?: string) => {
-    if (username === ADMIN_USER) return; // Don't log admin actions as user metrics
+    if (username === ADMIN_USER) return; 
 
     const logsRaw = localStorage.getItem(ACTIVITY_KEY);
     const logs: ActivityLog[] = logsRaw ? JSON.parse(logsRaw) : [];
@@ -56,7 +57,7 @@ const logActivity = (username: string, action: ActivityLog['action'], details?: 
         details
     };
     
-    // Keep last 1000 logs to prevent bloat
+    // Keep last 1000 logs
     const updatedLogs = [newLog, ...logs].slice(0, 1000);
     localStorage.setItem(ACTIVITY_KEY, JSON.stringify(updatedLogs));
 };
@@ -68,7 +69,7 @@ const dispatchToast = (title: string, message: string, type: 'xp' | 'badge' | 'i
     }));
 };
 
-// INITIAL SEED MENTORS (Legacy/System Mentors are auto-approved)
+// INITIAL SEED MENTORS
 const SEED_MENTORS: Mentor[] = [
     {
         id: 'm1',
@@ -138,13 +139,27 @@ const DAILY_CHALLENGES: Challenge[] = [
     { id: 'c_quiz_1', title: 'Career Strategy Quiz', description: 'What matters more: Passion or Skills?', xpReward: 10, isCompleted: false, type: 'quiz', options: ['Passion', 'Skills', 'Both', 'None'], correctAnswer: 'Skills' },
     { id: 'c_quiz_2', title: 'Execution Quiz', description: 'What is a "Proof of Work"?', xpReward: 10, isCompleted: false, type: 'quiz', options: ['A Certificate', 'A Project', 'A Degree', 'A Resume'], correctAnswer: 'A Project' },
     { id: 'c_feedback', title: 'System Feedback', description: 'Rate the app to improve the algorithm.', xpReward: 20, isCompleted: false, type: 'action' },
-    // New Mini-Challenge Quiz (XP handled dynamically in component)
     { id: 'quiz_skills_1', title: 'Career Skills Quick Quiz #1', description: 'Test your knowledge on modern career development.', xpReward: 0, isCompleted: false, type: 'action' }
 ];
 
 export const authService = {
+  // SESSION MANAGEMENT
+  getCurrentSession: (): string | null => {
+      try {
+          return localStorage.getItem(SESSION_KEY);
+      } catch (e) { return null; }
+  },
+
+  startSession: (username: string) => {
+      localStorage.setItem(SESSION_KEY, username);
+  },
+
+  endSession: () => {
+      localStorage.removeItem(SESSION_KEY);
+  },
+
   // 1. REGISTER
-  register: (username: string, password: string, role: UserRole = 'USER'): { success: boolean; message?: string } => {
+  register: (username: string, password: string, role: UserRole = 'USER', fullName?: string): { success: boolean; message?: string } => {
     if (username.toLowerCase() === ADMIN_USER || username.toLowerCase() === 'admin') {
       return { success: false, message: "This identifier is reserved for system protocol." };
     }
@@ -161,14 +176,16 @@ export const authService = {
         passwordHash: hashPassword(password),
         role,
         registeredAt: Date.now(),
-        lastLogin: Date.now()
+        lastLogin: Date.now(),
+        fullName
     };
     users.push(newUser);
     localStorage.setItem(USERS_KEY, JSON.stringify(users));
     
     // Initialize Data
     const initialData: UserData = {
-      state: role === 'MENTOR' ? AppState.MENTOR_ONBOARDING : AppState.WELCOME,
+      // Changed: Default to ONBOARDING for new users (skipping landing page which they just saw)
+      state: role === 'MENTOR' ? AppState.MENTOR_ONBOARDING : AppState.ONBOARDING,
       context: null,
       plan: null,
       savedRoadmaps: [],
@@ -194,7 +211,7 @@ export const authService = {
         const initialMentor: Mentor = {
             id: 'm_' + Date.now(),
             ownerUsername: username,
-            name: username, // Temporary placeholder
+            name: fullName || username, 
             role: 'Applicant',
             company: '',
             experienceYears: 0,
@@ -204,7 +221,7 @@ export const authService = {
             isVisible: false,
             status: 'Not Submitted'
         };
-        const mentors = authService.getMentors(true); // Get current list (or seed)
+        const mentors = authService.getMentors(true); 
         mentors.push(initialMentor);
         localStorage.setItem(MENTORS_KEY, JSON.stringify(mentors));
     }
@@ -218,6 +235,7 @@ export const authService = {
   login: (username: string, password: string): { success: boolean; message?: string; role?: UserRole } => {
     if (username === ADMIN_USER) {
         if (hashPassword(password) === ADMIN_PASS_HASH) {
+            authService.startSession(ADMIN_USER);
             return { success: true, role: 'ADMIN' };
         } else {
             return { success: false, message: "Access Denied: Invalid Command Code." };
@@ -250,6 +268,7 @@ export const authService = {
     }
 
     logActivity(username, 'LOGIN');
+    authService.startSession(username);
 
     return { success: true, role: user.role };
   },
@@ -272,9 +291,9 @@ export const authService = {
 
     const dataRaw = localStorage.getItem(DATA_KEY_PREFIX + username);
     if (!dataRaw) {
-      // Recovery for corrupted data
+      // Safe fallback
       return { 
-        state: AppState.WELCOME, 
+        state: AppState.ONBOARDING, // Default to Onboarding now
         context: null, 
         plan: null,
         savedRoadmaps: [],
@@ -291,8 +310,21 @@ export const authService = {
   // 4. SAVE DATA (General)
   saveUserData: (username: string, data: Omit<UserData, 'lastActive'>) => {
     if (username === ADMIN_USER) return; 
-    const dataToSave = { ...data, lastActive: Date.now() };
-    localStorage.setItem(DATA_KEY_PREFIX + username, JSON.stringify(dataToSave));
+    
+    // Perform a merge with existing data to ensure we don't accidentally wipe fields if the passed object is partial
+    const existing = authService.loadUserData(username);
+    const merged: UserData = {
+        ...existing,
+        ...data,
+        // Ensure complex objects are not overwritten by null unless intended.
+        // The calling code usually sends the full state, but extra safety helps.
+        context: data.context || existing.context,
+        plan: data.plan || existing.plan,
+        savedRoadmaps: data.savedRoadmaps.length > 0 ? data.savedRoadmaps : existing.savedRoadmaps,
+        lastActive: Date.now()
+    };
+
+    localStorage.setItem(DATA_KEY_PREFIX + username, JSON.stringify(merged));
   },
 
   // 5. SAVE ROADMAP (Specialized)
@@ -331,7 +363,8 @@ export const authService = {
           context: context // Update context
       };
       
-      authService.saveUserData(username, newData);
+      // Use direct setItem here to skip the merge check in saveUserData since we have full context
+      localStorage.setItem(DATA_KEY_PREFIX + username, JSON.stringify({...newData, lastActive: Date.now()}));
       
       // Award XP
       authService.awardXP(username, 10, 'Forged a Career Plan');
